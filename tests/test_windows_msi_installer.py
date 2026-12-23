@@ -334,6 +334,26 @@ def test_ci_and_release_install_check_and_remove_the_msi():
         assert needle in CHECK, needle
 
 
+def test_msi_checks_mcp_discovery_before_uninstall():
+    probe = CHECK.index('& $Python -I -B (Join-Path $PSScriptRoot "check_mcp.py")')
+    uninstall = CHECK.index('Invoke-Msiexec @("/x"')
+    assert CHECK.index('Join-Path $InstallDir "brain\\python\\python.exe"') < probe < uninstall
+    assert "if ($LASTEXITCODE -ne 0) { throw" in CHECK[probe:uninstall]
+
+
+def test_mcp_discovery_from_outside_the_checkout(tmp_path):
+    # Run the same probe against the editable install on every OS. Only the
+    # Windows MSI jobs have the stripped interpreter and site-packages.
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", str(PKG / "check_mcp.py")],
+        cwd=tmp_path,
+        capture_output=True,
+        timeout=90,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert b"MCP tool discovery passed" in result.stdout
+
+
 def test_only_what_the_brain_runs_is_shipped():
     for name in ('"setuptools"', '"_distutils_hack"', '"distutils-precedence.pth"', '"pythonwin"', '"win32comext"'):
         assert name in SCRIPT, name

@@ -43,6 +43,35 @@ session:
 $env:CARGO_TARGET_DIR = "C:\ft"
 ```
 
+## MCP with the Windows MSI
+
+`freefall.cmd` prompts for a task and `freefall-brain.cmd` runs `serve`.
+For a local MCP client that starts a server over stdio, use the MSI's Python
+directly. These are the server settings for the default install folder.
+
+```json
+{
+  "command": "C:\\Program Files\\Freefall\\brain\\python\\python.exe",
+  "args": ["-I", "-B", "-m", "freefall.cli", "mcp"]
+}
+```
+
+For HTTP on the same PC, set `FREEFALL_MCP_TOKEN` to a random secret as in
+[the MCP guide](../../README.md#use-it-from-other-agents-mcp). Start the
+server in the same PowerShell session.
+
+```powershell
+& "$env:ProgramFiles\Freefall\brain\python\python.exe" -I -B -m freefall.cli mcp --http 127.0.0.1:8766
+```
+
+Point a trusted local client at `http://127.0.0.1:8766/mcp` and send
+`Authorization: Bearer <token>` on every request. A hosted client cannot
+reach this loopback address directly.
+
+Listing the tools verifies the MCP connection. Desktop control also needs a
+connected Windows client. Without `--text`, `freefall-windows` checks the
+connection and exits (see [#1510](https://github.com/walidboulanouar/freefall/issues/1510)).
+
 ## What each part does
 
 | Part | Windows API | Decisions (tested on any OS) |
@@ -209,7 +238,9 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   publisher, uninstall command), the Start menu entry and its target, the
   installed files, that the installed brain imports, and, with the PATH a
   new terminal gets, that `freefall-brain.cmd` and `freefall-windows` are
-  found by name and the brain starts by name. Then it uninstalls
+  found by name and the brain starts by name. `packaging/check_mcp.py` uses
+  the installed Python to start the MCP server over stdio, initialize a
+  session and list the tools without calling any. The job then uninstalls
   and checks that the entry, the Start menu entry and the folder are gone.
 
 - **Signed Python.** Windows Smart App Control, which runs only signed or
