@@ -1303,6 +1303,12 @@ def cmd_replay(args) -> int:
             safe = text.encode(file.encoding, errors="backslashreplace").decode(file.encoding)
             print(safe, file=file)
 
+    def show_ms(label: str, value: object) -> None:
+        # Older logs and providers without first-token timing can omit the
+        # measurement. A zero wait is real when speech was transcribed early.
+        if type(value) in (int, float) and 0 <= value <= sys.float_info.max:
+            emit(f"           {label}: {value:.1f} ms")
+
     path = Path(args.run)
     if path.exists() and not path.is_dir() and not path.is_file():
         emit(f"cannot replay {path}: not a regular file", file=sys.stderr)
@@ -1340,9 +1346,12 @@ def cmd_replay(args) -> int:
         kind = ev["type"]
         if kind == "session":
             emit(f"session: provider={ev.get('provider')} decider={ev.get('decider')} live={ev.get('live')}")
+        elif kind in ("stt", "stt_early"):
+            show_ms("Transcribing (early)" if kind == "stt_early" else "Transcribing", ev.get("wait_ms"))
         elif kind == "turn":
             emit(f"[{ev['t']:7.3f}] turn {ev['turn']} frame #{ev['frame_seq']}")
         elif kind == "turn_done":
+            show_ms("Planning (first token)", ev.get("ttft_ms"))
             for line in (ev.get("text") or "").splitlines():
                 if line.strip():
                     emit(f"           | {line}")
