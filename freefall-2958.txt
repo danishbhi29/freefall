@@ -1,0 +1,59 @@
+Freefall PR #2958  |  Windows 11  |  Python 3.12.16
+main  97ea463fa60fb9d44dce1b1114b1c0ff58abacb9
+PR    9807b7b438851edf36feade20862c55f8513a0f3
+Only the test file was copied to the baseline. Production sources stayed unchanged.
+Captured stdout and stderr. The local temporary folder, if shown, is replaced by <temp>.
+The last command uses the extracted v0.3.1 MSI interpreter.
+MSI SHA-256  b77bcde14680b6ed3bdc911cbbb604e88d149e8f4d581507bfbb9a40cf45cddc
+
+main  /  help
+> python -I -B -m freefall.cli mcp --help
+usage: freefall mcp [-h] [--http 127.0.0.1:8766]
+
+options:
+  -h, --help            show this help message and exit
+  --http 127.0.0.1:8766
+Exit code 0
+
+main  /  regression
+> python -I -B -m pytest -p no:cacheprovider -o addopts= -q --tb=short tests/test_windows_msi_installer.py::test_mcp_help_explains_http_setup
+F                                                                              [100%]
+===================================== FAILURES ======================================
+_________________________ test_mcp_help_explains_http_setup _________________________
+tests\test_windows_msi_installer.py:350: in test_mcp_help_explains_http_setup
+    assert "FREEFALL_MCP_TOKEN" in help_text
+E   AssertionError: assert 'FREEFALL_MCP_TOKEN' in 'usage: freefall mcp [-h] [--http 127.0.0.1:8766] options: -h, --help show this help message and exit --http 127.0.0.1:8766'
+============================== short test summary info ==============================
+FAILED tests/test_windows_msi_installer.py::test_mcp_help_explains_http_setup - Ass...
+1 failed in 4.30s
+Exit code 1
+
+PR  /  help
+> python -I -B -m freefall.cli mcp --help
+usage: freefall mcp [-h] [--http 127.0.0.1:8766]
+
+Start the local MCP server over stdio by default.
+
+options:
+  -h, --help            show this help message and exit
+  --http 127.0.0.1:8766
+                        Serve /mcp on loopback only. Set FREEFALL_MCP_TOKEN to a
+                        random secret (32+ printable ASCII characters, no spaces).
+                        Send Authorization: Bearer <token> on every request.
+Exit code 0
+
+PR  /  regression
+> python -I -B -m pytest -p no:cacheprovider -o addopts= -q --tb=short tests/test_windows_msi_installer.py::test_mcp_help_explains_http_setup
+.                                                                              [100%]
+1 passed in 3.47s
+Exit code 0
+
+PR  /  package
+> bundled-python -I -B scripts\check_mcp.py
+Processing request of type ListToolsRequest
+MCP tool discovery passed (9 tools)
+Exit code 0
+
+Broader Windows run on the PR
+> python -I -B -m pytest -p no:cacheprovider -q -rs --tb=short -o addopts= tests/test_check_msi.py tests/test_ci_gate.py tests/test_mcp_bridge.py tests/test_mcp_decide_label.py tests/test_mcp_task_outcome.py tests/test_mcp_tool_errors.py tests/test_mcp_validation.py tests/test_msi_paths.py tests/test_msi_rustflags.py tests/test_msi_wix.py tests/test_protocol_spec.py tests/test_server.py tests/test_site_facts.py tests/test_windows_msi_installer.py tests/test_windows_msi_python.py tests/test_windows_msi.py
+212 passed in 120.09s (0:02:00)

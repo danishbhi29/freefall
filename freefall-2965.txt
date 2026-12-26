@@ -1,0 +1,51 @@
+Freefall PR #2965  |  Windows 11  |  Python 3.12.16
+main  97ea463fa60fb9d44dce1b1114b1c0ff58abacb9
+PR    a1c9b6c541e780b10801b767356600eb0a9f9282
+Only the test file was copied to the baseline. Production sources stayed unchanged.
+Captured stdout and stderr. The local temporary folder, if shown, is replaced by <temp>.
+The replay input is the adjacent synthetic voice.jsonl. Its durations are fixture values.
+
+main  /  replay
+> python -I -B -m freefall.cli replay voice.jsonl
+replay voice.jsonl
+[  2.500] turn 1 frame #1
+           | done
+Exit code 0
+
+main  /  regression
+> python -I -B -m pytest -p no:cacheprovider -o addopts= -q --tb=short tests/test_replay_voice.py::test_replay_early_and_older_sessions
+F                                                                              [100%]
+===================================== FAILURES ======================================
+_______________________ test_replay_early_and_older_sessions ________________________
+tests\test_replay_voice.py:104: in test_replay_early_and_older_sessions
+    assert "Transcribing (early): 0.0 ms" in output
+E   AssertionError: assert 'Transcribing (early): 0.0 ms' in 'replay <temp>/voice.jsonl\n           | first\n           | second\n           | third\n           | fourth\n'
+============================== short test summary info ==============================
+FAILED tests/test_replay_voice.py::test_replay_early_and_older_sessions - Assertion...
+1 failed in 7.06s
+Exit code 1
+
+PR  /  replay
+> python -I -B -m freefall.cli replay voice.jsonl
+replay voice.jsonl
+           Transcribing (early): 0.0 ms
+[  2.500] turn 1 frame #1
+           Planning (first token): 2500.2 ms
+           | done
+Exit code 0
+
+PR  /  regression
+> python -I -B -m pytest -p no:cacheprovider -o addopts= -q --tb=short tests/test_replay_voice.py::test_replay_early_and_older_sessions
+.                                                                              [100%]
+1 passed in 5.23s
+Exit code 0
+
+PR  /  voice
+> python -I -B -m pytest -p no:cacheprovider -o addopts= -q --tb=short tests/test_replay_voice.py
+......                                                                         [100%]
+6 passed in 5.54s
+Exit code 0
+
+Broader Windows run on the PR
+> python -B -m pytest -p no:cacheprovider -q -rs --tb=short -o addopts= tests/test_app_status.py tests/test_audio_cli.py tests/test_audio_resample.py tests/test_bench_speed.py tests/test_bench_voiced_boundaries.py tests/test_chatgpt_provider.py tests/test_ci_gate.py tests/test_early_stt.py tests/test_instant_browser_only.py tests/test_instant_shortcuts.py tests/test_instant.py tests/test_issue544_local_voice.py tests/test_local_speech.py tests/test_protocol_spec.py tests/test_replay_bom.py tests/test_replay_path.py tests/test_replay_tail.py tests/test_replay_voice.py tests/test_replay.py tests/test_routine_replay_asks_again.py tests/test_routines.py tests/test_server.py tests/test_session_audio_stop.py tests/test_session_chords.py tests/test_session_timeout.py tests/test_site_facts.py tests/test_speech_fallback.py tests/test_speech_model_storage.py tests/test_stale_voice.py tests/test_task_ids_across_sessions.py tests/test_timing_table.py tests/test_voice_decision_errors.py tests/test_voice_e2e.py tests/test_voice_file_stt_errors.py tests/test_voice_local.py tests/test_voice_missing_key.py tests/test_voice_partial_cancel.py tests/test_voice_session_errors.py tests/test_voice_snapshots.py tests/test_voice_startup.py
+808 passed, 47 skipped in 239.60s (0:03:59)
