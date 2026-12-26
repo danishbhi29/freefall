@@ -68,6 +68,14 @@ Point a trusted local client at `http://127.0.0.1:8766/mcp` and send
 `Authorization: Bearer <token>` on every request. A hosted client cannot
 reach this loopback address directly.
 
+To check the installed Python from a source checkout, run this in PowerShell
+at the repository root. It initializes a stdio session and lists the tools
+without invoking any. It requires no provider key or desktop session.
+
+```powershell
+& "$env:ProgramFiles\Freefall\brain\python\python.exe" -I -B scripts\check_mcp.py
+```
+
 Listing the tools verifies the MCP connection. Desktop control also needs a
 connected Windows client. Without `--text`, `freefall-windows` checks the
 connection and exits (see [#1510](https://github.com/walidboulanouar/freefall/issues/1510)).
@@ -82,7 +90,7 @@ connection and exits (see [#1510](https://github.com/walidboulanouar/freefall/is
 | Accessibility | `IUIAutomation`, `ElementFromHandleBuildCache` on the target's windows, one cache request (control view, subtree) | `uia.rs` (`to_ax`, rect mapping, re-locating an element) |
 | Password manager windows (desktop apps) | The visible part blacked out of every frame before JPEG, full screen and Private mode: windows whose app image (QueryFullProcessImageNameW) is 1Password, Bitwarden, KeePassXC, KeePass, Dashlane, LastPass, Proton Pass or CredentialUIBroker, and Explorer's window titled exactly "Credential Manager"; a window above covers it unless it is layered, click-through (WS_EX_LAYERED, WS_EX_TRANSPARENT) or left out of capture (GetWindowDisplayAffinity); the list is read before and after each grab; `--show-password-managers` turns it off | `winlist.rs` (`password_manager_rects`), `win/capture.rs` |
 | Secure fields | `IsPassword` cached; the value is never in the cache request and is read afterwards for plain fields only, never for a password field or under one; a password field is never acted on by element | `uia.rs` (`reads_value`, `plan_act`) |
-| Act, background | `InvokePattern`, `TogglePattern`, `SelectionItemPattern`, `ExpandCollapsePattern`, `ValuePattern.SetValue`, `SetFocus`; raw lines as messages posted to the target's own windows (`WindowFromPoint` checked against the target; keys go to the target thread's focus window, or, when Windows reports none because the app is in the background, its caret window, active window, then topmost window). The pointer never moves. Shortcuts with modifiers need drive mode. | `uia.rs` (`plan_act`), `background.rs`, `winlist.rs` (`first_window`) |
+| Act, background | `InvokePattern`, `TogglePattern`, `SelectionItemPattern`, `ExpandCollapsePattern`, `ValuePattern.SetValue`, `SetFocus`; raw lines as messages posted to the target's own windows (`WindowFromPoint` checked against the target; keys go to the target thread's focus or caret window, and a focus, caret or active window of another process (a WebView2 or browser embed) refuses the line with `off_target_window`; with neither, the window of the last `click` or `double` line (a drag, hold or scroll never sets it) or a unique visible writable `Edit`/`RichEdit*` child such as Windows 11 Notepad's `RichEditD2DPT`, never guessing across multiple fields; a window beyond focus and caret that is, holds or may be a password field (`ES_PASSWORD` on any edit by its real class, so WinForms and VCL too, or UIA `IsPassword` on it or inside it; unreadable counts as one) refuses the line rather than sending it to another field, and a click on the top window itself or on a window that is gone falls back to the active window (UIA calls time out after 2 s, and a hung app counts as unreadable); plain text typing is read back through UIA `TextPattern`/`ValuePattern` afterwards, never from a password field or one under it: text that changed in any way counts as delivered (autocomplete, autocorrect, a length limit), and only a field left unchanged for 1 s, and still unchanged 300 ms after its UI thread answers a message, fails with `type_not_delivered` (a thread that does not answer within 2 s is not checked)). The pointer never moves. Shortcuts with modifiers need drive mode. | `uia.rs` (`plan_act`), `background.rs` (`verify_typed`), `winlist.rs` (`background_key_target`) |
 | Act, drive | `SendInput`, every record tagged `EVENT_TAG` in `dwExtraInfo`; typed text goes one character per call with a 15 ms pause at every length (one burst lost and repeated characters in Windows 11 Notepad, and squeezing long lines down to 6 ms still corrupted 2,000-character runs, public #939); the brain refuses a Drive `type` line over 1,000 characters (about 15 s) and tells the model to split it; before each character after the first, a user key or button press, a scroll, lost hooks, a held modifier or another window in front stops the line and lets go of held keys; refused while the user holds left or right Shift, Ctrl, Alt or Win (keys the agent holds itself are left out); in Private mode every point and press must be on the target's window and keys go out only while it is in front; punctuation through `VkKeyScanExW` on the foreground layout | `keys.rs` (`drive`, `pace_typing`, `modifier_guard`, `require_on_target`) |
 | Held keys and buttons | what the agent holds (`hold control`, `hold mouse`) is tracked and let go of on Esc twice, takeover, `release all`, a `SendInput` that Windows cuts short (including a character left half typed) and exit; `computer.input.nack` lists what was released | core `plan::Held`, `Input::release_all`; `keys.rs` |
 | Esc twice, takeover | `WH_KEYBOARD_LL` and `WH_MOUSE_LL` on their own thread, never swallowing input; the session polls them between brain messages and before every command; if the hook loop fails (`GetMessageW` returns -1) the session stops as if Esc was pressed twice | `hooks.rs`, core `safety.rs`, `session.rs` (`poll_user`) |
@@ -238,9 +246,7 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   publisher, uninstall command), the Start menu entry and its target, the
   installed files, that the installed brain imports, and, with the PATH a
   new terminal gets, that `freefall-brain.cmd` and `freefall-windows` are
-  found by name and the brain starts by name. `packaging/check_mcp.py` uses
-  the installed Python to start the MCP server over stdio, initialize a
-  session and list the tools without calling any. The job then uninstalls
+  found by name and the brain starts by name. Then it uninstalls
   and checks that the entry, the Start menu entry and the folder are gone.
 
 - **Signed Python.** Windows Smart App Control, which runs only signed or
