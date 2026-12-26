@@ -104,3 +104,12 @@ def test_replay_early_and_older_sessions(tmp_path, capsys):
     assert "Transcribing (early): 0.0 ms" in output
     assert output.count("Planning (first token)") == 1
     assert "Planning (first token): 2500.2 ms" in output
+
+
+def test_replay_does_not_print_voice_timings_before_a_corrupt_record(tmp_path, capsys):
+    path = tmp_path / "corrupt.jsonl"
+    path.write_text('{"type":"stt","wait_ms":250}\n{"type":"turn_done","ttft_ms":760}\nbroken\n', encoding="utf-8")
+    assert main(["replay", str(path)]) == 1
+    captured = capsys.readouterr()
+    assert "line 3" in captured.err
+    assert not captured.out
